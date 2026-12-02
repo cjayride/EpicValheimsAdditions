@@ -1,24 +1,22 @@
-# EpicValheimsAdditions — altar offering hover
+# EpicValheimsAdditions — 3.0.0 release
 
 ## Goal
-Show required offering type and count on EVA boss altars (and keep the same format on golden miniboss altars).
+Ship **3.0.0**: major bump because 2.2.x was broken for Mistlands boss altar summon and Jotunn fisheye; 2.2.23 behavior verified good in-game.
 
-## Acceptance criteria
-- Hovering Svartalfar Queen / Hel Demon / Jotunn altars shows `Offer: N× item`
-- Golden miniboss altars use the same hover format
-- Existing worlds pick up `m_bossItem` if it was missing on the placed altar
-- Release build succeeds
+## Acceptance
+- Version **3.0.0** in Core, AssemblyInfo, manifest, changelogs.
+- Release build succeeds; Thunderstore zip in `dist/` (flat root, no subfolders).
+- User verified gameplay on 2.2.23 (same code base as 3.0.0 bump).
 
-## Current status
-Complete. 2.2.12 built.
+## Status
+**Completed** — built, packaged `cjayride-EpicValheimsAdditions_cjayfix-3.0.0.zip`.
 
 ## Files changed
-- `EpicValheimsAdditions/GoldenMinibossTuning.cs` — bind EVA boss offerings, hover all EVA altars
-- Version 2.2.12 (Core, AssemblyInfo, Package/manifest, changelogs, README)
+- `Core.cs`, `Properties/AssemblyInfo.cs`, `Package/manifest.json`, `CHANGELOG.md`, `Package/CHANGELOG.md`, `README.md`, `dist/*` sync, release zip.
 
-## Commands run
-- `dotnet build EpicValheimsAdditions.csproj -c Release` — succeeded
-- DLL FileVersion 2.2.12 at `D:\AI-Agent-Projects\cjaycraft\EpicValheimsAdditions\bin\Release\net481\EpicValheimsAdditions.dll`
+## Output
+- DLL: `D:\AI-Agent-Projects\cjaycraft\EpicValheimsAdditions\bin\Release\net481\EpicValheimsAdditions.dll`
+- ZIP: `D:\AI-Agent-Projects\cjaycraft\EpicValheimsAdditions\dist\cjayride-EpicValheimsAdditions_cjayfix-3.0.0.zip`
 
-## Remaining issues
-- In-game hover still needs a player check after install; not copied to Gale/modpack in this task
+## Next
+- Upload zip to Thunderstore / GitHub release `v3.0.0`; update modpack manifests if needed.

@@ -1,3 +1,4 @@
+using System;
 using HarmonyLib;
 using UnityEngine;
 
@@ -161,6 +162,134 @@ internal static class GoldenMinibossTuning
 		}
 	}
 
+	private enum EvaBossAltarKind
+	{
+		None,
+		Queen,
+		HelDemon,
+		Jotunn
+	}
+
+	private static EvaBossAltarKind GetBossAltarKind(Transform bowlTransform)
+	{
+		if (bowlTransform == null)
+		{
+			return EvaBossAltarKind.None;
+		}
+
+		Transform current = bowlTransform;
+		while (current != null)
+		{
+			string name = current.name;
+			if (name.IndexOf("SvartalfrQueen", StringComparison.OrdinalIgnoreCase) >= 0
+				|| name.IndexOf("SvartalfarQueen", StringComparison.OrdinalIgnoreCase) >= 0)
+			{
+				return EvaBossAltarKind.Queen;
+			}
+
+			if (name.IndexOf("BlazingDamnedOne", StringComparison.OrdinalIgnoreCase) >= 0)
+			{
+				return EvaBossAltarKind.HelDemon;
+			}
+
+			if (name.IndexOf("JotunnAltar", StringComparison.OrdinalIgnoreCase) >= 0
+				|| (name.IndexOf("Jotunn", StringComparison.OrdinalIgnoreCase) >= 0
+					&& name.IndexOf("vegvisir", StringComparison.OrdinalIgnoreCase) < 0))
+			{
+				return EvaBossAltarKind.Jotunn;
+			}
+
+			current = current.parent;
+		}
+
+		return EvaBossAltarKind.None;
+	}
+
+	internal static void EnsureBossAltarInstanceBindings(OfferingBowl bowl)
+	{
+		if (bowl == null)
+		{
+			return;
+		}
+
+		if (GoldenMinibossCooldown.IsGoldenMinibossPrefab(bowl.m_bossPrefab))
+		{
+			int cost = TrophyCostForBoss(bowl.m_bossPrefab);
+			if (cost > 0)
+			{
+				bowl.m_bossItems = cost;
+			}
+
+			return;
+		}
+
+		EvaBossAltarKind kind = GetBossAltarKind(bowl.transform);
+		if (kind == EvaBossAltarKind.None && bowl.m_bossPrefab != null)
+		{
+			string bossName = PrefabBaseName(bowl.m_bossPrefab);
+			if (bossName == "SvartalfarQueen")
+			{
+				kind = EvaBossAltarKind.Queen;
+			}
+			else if (bossName == "HelDemon")
+			{
+				kind = EvaBossAltarKind.HelDemon;
+			}
+			else if (bossName == "Jotunn")
+			{
+				kind = EvaBossAltarKind.Jotunn;
+			}
+		}
+
+		if (kind == EvaBossAltarKind.None)
+		{
+			return;
+		}
+
+		string bossPrefabName;
+		string itemPrefabName;
+		switch (kind)
+		{
+			case EvaBossAltarKind.Queen:
+				bossPrefabName = "SvartalfarQueen";
+				itemPrefabName = "CursedEffigy";
+				break;
+			case EvaBossAltarKind.HelDemon:
+				bossPrefabName = "HelDemon";
+				itemPrefabName = "FenrirsHeart";
+				break;
+			default:
+				bossPrefabName = "Jotunn";
+				itemPrefabName = "YmirsSoulEssence";
+				break;
+		}
+
+		if (bowl.m_bossPrefab == null)
+		{
+			GameObject boss = PrefabManagerGet(bossPrefabName);
+			if (boss != null)
+			{
+				bowl.m_bossPrefab = boss;
+			}
+		}
+
+		if (bowl.m_bossItem == null)
+		{
+			ItemDrop item = GetItemDrop(itemPrefabName);
+			if (item != null)
+			{
+				bowl.m_bossItem = item;
+			}
+		}
+
+		if (bowl.m_bossItems <= 0)
+		{
+			bowl.m_bossItems = 1;
+		}
+
+		bowl.m_spawnPointClearingRadius = 0f;
+	}
+
 	private static bool IsEvaAltar(OfferingBowl bowl)
 	{
 		if (bowl == null)
@@ -169,6 +298,11 @@ internal static class GoldenMinibossTuning
 		}
 
 		if (GoldenMinibossCooldown.IsGoldenMinibossPrefab(bowl.m_bossPrefab))
+		{
+			return true;
+		}
+
+		if (GetBossAltarKind(bowl.transform) != EvaBossAltarKind.None)
 		{
 			return true;
 		}
@@ -185,7 +319,7 @@ internal static class GoldenMinibossTuning
 	private static string FormatOfferingLine(ItemDrop item, int cost)
 	{
 		string itemName = Localization.instance.Localize(item.m_itemData.m_shared.m_name);
-		return $"\n[<color=yellow>]Offer: {cost}× {itemName}[/color]";
+		return $"\n<color=yellow>Offer: {cost}× {itemName}</color>";
 	}
 
 	private static void DimAura(string prefabName)
@@ -291,24 +425,74 @@ internal static class GoldenMinibossTuning
 				return;
 			}
 
-			int cost = TrophyCostForBoss(__instance.m_bossPrefab);
-			if (cost > 0)
+			EnsureBossAltarInstanceBindings(__instance);
+		}
+	}
+
+	[HarmonyPatch(typeof(OfferingBowl), "Start")]
+	private static class OfferingBowlStartPatch
+	{
+		private static void Postfix(OfferingBowl __instance)
+		{
+			if (__instance == null)
 			{
-				__instance.m_bossItems = cost;
+				return;
 			}
 
-			if (__instance.m_bossItem == null)
+			EnsureBossAltarInstanceBindings(__instance);
+
+			if (GetBossAltarKind(__instance.transform) == EvaBossAltarKind.None)
 			{
-				ResolveOfferingFromBoss(__instance.m_bossPrefab, out ItemDrop item, out int fallbackCost);
-				if (item != null)
-				{
-					__instance.m_bossItem = item;
-					if (__instance.m_bossItems <= 0)
-					{
-						__instance.m_bossItems = fallbackCost;
-					}
-				}
+				return;
 			}
+
+			if (__instance.GetComponentInParent<ZNetView>() == null)
+			{
+				Core.Log.LogWarning(
+					"EVA boss altar instance '" + __instance.gameObject.name
+					+ "' has no ZNetView parent. Console-spawned altars may not summon on dedicated servers. Use a world vegvisir altar for a real test.");
+			}
+		}
+	}
+
+	[HarmonyPatch(typeof(OfferingBowl), nameof(OfferingBowl.UseItem))]
+	private static class OfferingBowlUseItemPatch
+	{
+		private static void Prefix(OfferingBowl __instance)
+		{
+			EnsureBossAltarInstanceBindings(__instance);
+		}
+
+		private static void Postfix(OfferingBowl __instance, Humanoid user, ItemDrop.ItemData item, ref bool __result)
+		{
+			if (__result || user == null || item == null || !__instance.m_useItemStands)
+			{
+				return;
+			}
+
+			if (GetBossAltarKind(__instance.transform) == EvaBossAltarKind.None)
+			{
+				return;
+			}
+
+			EnsureBossAltarInstanceBindings(__instance);
+			if (__instance.m_bossItem == null
+				|| item.m_shared.m_name != __instance.m_bossItem.m_itemData.m_shared.m_name)
+			{
+				return;
+			}
+
+			user.Message(MessageHud.MessageType.Center,
+				"Place the offering on the altar stands first, then press E on the altar.");
+		}
+	}
+
+	[HarmonyPatch(typeof(OfferingBowl), nameof(OfferingBowl.Interact))]
+	private static class OfferingBowlInteractPatch
+	{
+		private static void Prefix(OfferingBowl __instance)
+		{
+			EnsureBossAltarInstanceBindings(__instance);
 		}
 	}
 

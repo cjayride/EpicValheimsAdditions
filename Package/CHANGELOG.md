@@ -1,5 +1,81 @@
 # Changelog
 
+## 3.0.0
+
+- **Major version:** first release where Mistlands boss altar summoning and Jotunn visuals are
+  treated as fully working in playtesting. Earlier 2.2.x builds could fail altar spawn or show a
+  pinched “fisheye” Jotunn body.
+- Jotunn material pass (mesh UV tiling + 0.92× / 0.94× relax) with Valheim-safe creature shaders.
+- Boss altar `m_bossPrefab` bindings and spawn safety for Svartalfar Queen, Hel Demon, and Jotunn.
+
+## 2.2.23
+
+- Jotunn UV relax toned down (0.92× / 0.94×) so the body stays closer to the authored EVA look.
+
+## 2.2.22
+
+- Jotunn body albedo uses the **mesh-authored UV tiling** (not Yagluth overrides) with a
+  slight relax (0.75× / 0.85×) so the giant skin reads less pinched when viewed head-on.
+- Flatten pass still clones the Yagluth creature template, then zeros rim/spec/bumps.
+
+## 2.2.21
+
+- **Jotunn** body skin is always rebuilt (not only when the EVA shader is broken), using
+  Yagluth-scale albedo UVs and a fresh creature material with rim/spec/emission zeroed.
+
+## 2.2.20
+
+- Jotunn no longer copies Standard bump/cube maps onto the Valheim shader (that read as a
+  fisheye bulge on the giant mesh). Albedo only, gloss/fresnel/normals flattened.
+
+## 2.2.19
+
+- EVA boss body materials clone a vanilla humanoid template (Goblin/Draugr) and copy texture
+  tiling/offset. **Jotunn** uses a Troll/Yagluth template so the giant mesh is less squeezed.
+
+## 2.2.18
+
+- Queen / Hel Demon / Jotunn body meshes are visible again: skinned meshes use cloned Valheim
+  creature materials (textures copied) instead of staying disabled. Particles and extra lights
+  stay off so the spawn crash does not return.
+
+## 2.2.17
+
+- Stop swapping EVA boss shaders (that still crashed on `spawn SvartalfarQueen` in 2.2.14).
+- Disable skinned meshes, particles, lights, and broken-shader renderers on Queen / Hel Demon /
+  Jotunn **before** Awake so Unity never draws the old materials. The boss may look invisible
+  or simplified; that is intentional until spawn is stable.
+
+## 2.2.16
+
+- Stricter EVA boss material fix: replace any unsupported or non-Valheim shader (not only
+  `Standard`), strip Magica Cloth components, and mark boss flag before default gear loads.
+- Re-sanitize Eva bosses on `Character.Awake` and `Humanoid.Start` so `spawn SvartalfarQueen`
+  gets the same fixes as altar summons.
+- Console-spawned altars without `ZNetView` no longer NRE on `InitiateSpawnBoss`; they spawn
+  locally for testing.
+
+## 2.2.15
+
+- Console- or debug-spawned EVA boss altars re-bind `m_bossPrefab` and `m_bossItem` on each
+  `OfferingBowl` instance (hover could show the effigy while hotbar Use did nothing).
+- If the Queen altar uses item stands, a hint is shown when hotbar Use is wrong: place on stands,
+  then press E.
+
+## 2.2.14
+
+- Svartalfar Queen (and other EVA bosses) no longer use broken `Standard` / missing shaders or
+  legacy Unity Cloth, which could Unity-crash on summon or when walking into render range.
+- Queen / Hel Demon / Jotunn altars re-bind `m_bossPrefab` at load and skip spawn if it is still
+  missing. Altar solid-clearing overlap (null collider buffer) is disabled on those bowls.
+- Nested attack assets (`SvarTentaRoot_attack`, `projectile_meteor_blazing`) are resolved from the
+  parent boss prefab when they are not top-level bundle objects, so startup no longer warns.
+
+## 2.2.13
+
+- Altar hover offering line uses Unity rich text (`<color=yellow>…</color>`) so the text no longer
+  shows leftover `[]` and `[/color]` markup.
+
 ## 2.2.12
 
 - EVA boss altars (Svartalfar Queen, Hel Demon, Jotunn) show the required offering and count on hover.

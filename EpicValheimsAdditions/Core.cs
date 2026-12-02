@@ -18,7 +18,7 @@ namespace EpicValheimsAdditions;
 public class Core : BaseUnityPlugin
 {
 	public const string ModName = "Epic Valheims Additions - by Huntard";
-	public const string ModVersion = "2.2.12";
+	public const string ModVersion = "3.0.0";
 	public const string ModGUID = "Huntard.EpicValheimsAdditions";
 
 	public static string configPath = Path.Combine(BepInEx.Paths.ConfigPath, "Huntard.EpicValheimsAdditions.json");
@@ -70,6 +70,10 @@ public class Core : BaseUnityPlugin
 		{
 			harmony.PatchAll(nested);
 		}
+		foreach (Type nested in typeof(EvaPrefabSafety).GetNestedTypes(System.Reflection.BindingFlags.NonPublic))
+		{
+			harmony.PatchAll(nested);
+		}
 		RegisterSupportPrefabs();
 		RegisterEncounters();
 		EvaCreatures.Register(assetBundle, contentConfig.Creatures, RegisterPrefab);
@@ -87,6 +91,7 @@ public class Core : BaseUnityPlugin
 		FixSfx();
 		ApplyBossConfig();
 		GoldenMinibossTuning.ApplyToPrefabs();
+		EvaPrefabSafety.Apply();
 	}
 
 	// Registers the admin command RPCs as soon as ZRoutedRpc exists. Chosen over a harmony
@@ -292,6 +297,21 @@ public class Core : BaseUnityPlugin
 
 	private string[] cachedAssetNames;
 
+	private static readonly string[] NestedSearchParents =
+	{
+		"SvarTentaRoot",
+		"SvartalfarQueen",
+		"HelDemon",
+		"Blazing_Meteors",
+		"Jotunn"
+	};
+
+	private static readonly string[] NestedOnlyPrefabNames =
+	{
+		"projectile_meteor_blazing",
+		"SvarTentaRoot_attack"
+	};
+
 	private GameObject LoadEvaGameObject(string assetName)
 	{
 		GameObject prefab = assetBundle.LoadAsset<GameObject>(assetName);
@@ -320,7 +340,121 @@ public class Core : BaseUnityPlugin
 			}
 		}
 
+		prefab = FindNestedPrefab(assetName);
+		if (prefab != null)
+		{
+			return prefab;
+		}
+
 		return null;
+	}
+
+	private GameObject FindNestedPrefab(string assetName)
+	{
+		for (int i = 0; i < NestedSearchParents.Length; i++)
+		{
+			string parentName = NestedSearchParents[i];
+			if (string.Equals(parentName, assetName, StringComparison.OrdinalIgnoreCase))
+			{
+				continue;
+			}
+
+			GameObject parent = assetBundle.LoadAsset<GameObject>(parentName);
+			if (parent == null)
+			{
+				continue;
+			}
+
+			GameObject nested = FindNamedOnPrefab(parent, assetName);
+			if (nested != null)
+			{
+				Logger.LogInfo("Using nested prefab '" + assetName + "' on '" + parentName + "'.");
+				return nested;
+			}
+		}
+
+		return null;
+	}
+
+	private static GameObject FindNamedOnPrefab(GameObject parent, string assetName)
+	{
+		Transform named = FindChildNamed(parent.transform, assetName);
+		if (named != null)
+		{
+			return named.gameObject;
+		}
+
+		Humanoid humanoid = parent.GetComponent<Humanoid>();
+		if (humanoid != null && humanoid.m_defaultItems != null)
+		{
+			for (int i = 0; i < humanoid.m_defaultItems.Length; i++)
+			{
+				GameObject item = humanoid.m_defaultItems[i];
+				if (item != null && PrefabNameEquals(item.name, assetName))
+				{
+					return item;
+				}
+			}
+		}
+
+		ItemDrop[] drops = parent.GetComponentsInChildren<ItemDrop>(true);
+		for (int i = 0; i < drops.Length; i++)
+		{
+			if (drops[i] != null && PrefabNameEquals(drops[i].name, assetName))
+			{
+				return drops[i].gameObject;
+			}
+		}
+
+		Projectile[] projectiles = parent.GetComponentsInChildren<Projectile>(true);
+		for (int i = 0; i < projectiles.Length; i++)
+		{
+			if (projectiles[i] != null && PrefabNameEquals(projectiles[i].name, assetName))
+			{
+				return projectiles[i].gameObject;
+			}
+		}
+
+		return null;
+	}
+
+	private static Transform FindChildNamed(Transform root, string name)
+	{
+		if (PrefabNameEquals(root.name, name))
+		{
+			return root;
+		}
+
+		for (int i = 0; i < root.childCount; i++)
+		{
+			Transform found = FindChildNamed(root.GetChild(i), name);
+			if (found != null)
+			{
+				return found;
+			}
+		}
+
+		return null;
+	}
+
+	private static bool PrefabNameEquals(string objectName, string assetName)
+	{
+		return objectName == assetName
+			|| objectName.StartsWith(assetName + " ", StringComparison.Ordinal)
+			|| objectName.StartsWith(assetName + "(", StringComparison.Ordinal);
+	}
+
+	private static bool IsExpectedNestedPrefab(string name)
+	{
+		for (int i = 0; i < NestedOnlyPrefabNames.Length; i++)
+		{
+			if (NestedOnlyPrefabNames[i] == name)
+			{
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	private void RegisterPrefab(string assetName)
@@ -329,7 +463,15 @@ public class Core : BaseUnityPlugin
 		GameObject prefab = LoadEvaGameObject(name);
 		if (prefab == null)
 		{
-			Logger.LogWarning("Missing prefab " + name + " (nested on a boss prefab is OK; JSON damage override for this name will be skipped).");
+			if (IsExpectedNestedPrefab(name))
+			{
+				Logger.LogInfo("Prefab '" + name + "' stays nested on its boss (damage JSON for this name is skipped).");
+			}
+			else
+			{
+				Logger.LogWarning("Missing prefab " + name);
+			}
+
 			return;
 		}
 
